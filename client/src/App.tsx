@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Switch, Route, useLocation } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -15,18 +14,28 @@ import MyApplications from "@/pages/my-applications";
 import HRDashboard from "@/pages/hr-dashboard";
 import PostJob from "@/pages/post-job";
 import ViewApplicants from "@/pages/view-applicants";
+import { AuthProvider, useAuth } from "@/lib/auth-context";
 
-// TODO: Remove mock authentication - this is just for demo purposes
-function DemoApp() {
+function AuthenticatedApp() {
   const [location] = useLocation();
-  const [isAuthenticated, setIsAuthenticated] = useState(true); // Set to true for demo
-  const [userRole] = useState<"student" | "hr">("student"); // Change to "hr" to see HR views
-  const [userName] = useState("John Doe");
+  const { user, isLoading } = useAuth();
 
-  // For demo, show login if explicitly on that route
-  if (location === "/" || location === "/login") {
+  if (isLoading) {
+    return (
+      <div className="flex h-screen w-full items-center justify-center">
+        <div className="text-center">
+          <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-current border-r-transparent align-[-0.125em] motion-reduce:animate-[spin_1.5s_linear_infinite]" />
+          <p className="mt-4 text-muted-foreground">Loading...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user) {
     return <LoginPage />;
   }
+
+  const userRole = user.role === "student" ? "student" : "hr";
 
   const sidebarStyle = {
     "--sidebar-width": "16rem",
@@ -37,7 +46,7 @@ function DemoApp() {
       <div className="flex h-screen w-full">
         <AppSidebar role={userRole} currentPath={location} />
         <div className="flex flex-col flex-1 overflow-hidden">
-          <Header userName={userName} userRole={userRole} notificationCount={3} />
+          <Header userName={user.name} userRole={userRole} notificationCount={3} />
           <main className="flex-1 overflow-auto">
             <Switch>
               {/* Student Routes */}
@@ -67,7 +76,9 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <DemoApp />
+        <AuthProvider>
+          <AuthenticatedApp />
+        </AuthProvider>
         <Toaster />
       </TooltipProvider>
     </QueryClientProvider>

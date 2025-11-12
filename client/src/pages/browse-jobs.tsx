@@ -6,59 +6,54 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Search, SlidersHorizontal } from "lucide-react";
 import emptyJobsImage from '@assets/generated_images/Empty_jobs_board_illustration_56c45051.png';
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 
 export default function BrowseJobs() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedDepartment, setSelectedDepartment] = useState("all");
   const [selectedType, setSelectedType] = useState("all");
+  const { toast } = useToast();
 
-  // TODO: Remove mock data
-  const jobs = [
-    {
-      id: "1",
-      title: "Mathematics Tutor",
-      department: "Faculty of Science",
-      positionType: "Tutor",
-      requirements: ["Average of 70% or higher in Mathematics", "Completed at least second year", "Strong communication skills"],
-      deadline: "2025-12-31",
-      postedDate: "2025-11-01"
-    },
-    {
-      id: "2",
-      title: "Computer Science Assistant",
-      department: "Faculty of ICT",
-      positionType: "Student Assistant",
-      requirements: ["Programming skills in Java/Python", "GPA 3.0 or higher", "Available 10 hours per week"],
-      deadline: "2025-12-25",
-      postedDate: "2025-11-05"
-    },
-    {
-      id: "3",
-      title: "Physics Lab Assistant",
-      department: "Faculty of Science",
-      positionType: "Lab Assistant",
-      requirements: ["Strong understanding of physics concepts", "Laboratory safety training", "Attention to detail"],
-      deadline: "2025-12-20",
-      postedDate: "2025-11-03"
-    },
-    {
-      id: "4",
-      title: "English Writing Tutor",
-      department: "Faculty of Humanities",
-      positionType: "Tutor",
-      requirements: ["Excellent written and verbal English", "Average of 65% or higher", "Patience and empathy"],
-      deadline: "2026-01-15",
-      postedDate: "2025-11-07"
-    }
-  ];
+  const { data: jobs = [], isLoading } = useQuery({
+    queryKey: ["/api/jobs"],
+  });
 
-  const filteredJobs = jobs.filter(job => {
+  const applyMutation = useMutation({
+    mutationFn: async (jobId: number) => {
+      await apiRequest("POST", "/api/applications", { jobId });
+    },
+    onSuccess: () => {
+      toast({
+        title: "Application submitted",
+        description: "Your application has been successfully submitted!",
+      });
+      queryClient.invalidateQueries({ queryKey: ["/api/applications/my"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/stats/student"] });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Application failed",
+        description: error.message || "Failed to submit application. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const filteredJobs = jobs.filter((job: any) => {
     const matchesSearch = job.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
                          job.department.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesDepartment = selectedDepartment === "all" || job.department === selectedDepartment;
     const matchesType = selectedType === "all" || job.positionType === selectedType;
     return matchesSearch && matchesDepartment && matchesType;
   });
+
+  const handleApply = (jobId: string) => {
+    applyMutation.mutate(Number(jobId));
+  };
 
   return (
     <div className="space-y-6 p-6">
@@ -112,13 +107,29 @@ export default function BrowseJobs() {
         </Button>
       </div>
 
-      {filteredJobs.length > 0 ? (
+      {isLoading ? (
         <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
-          {filteredJobs.map((job) => (
+          {Array(6).fill(0).map((_, idx) => (
+            <Card key={idx}>
+              <CardHeader>
+                <Skeleton className="h-6 w-3/4" />
+                <Skeleton className="h-4 w-1/2 mt-2" />
+              </CardHeader>
+              <CardContent className="space-y-2">
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-10 w-full mt-4" />
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      ) : filteredJobs.length > 0 ? (
+        <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
+          {filteredJobs.map((job: any) => (
             <JobCard
               key={job.id}
               {...job}
-              onApply={(id) => console.log('Apply to job:', id)}
+              onApply={handleApply}
             />
           ))}
         </div>

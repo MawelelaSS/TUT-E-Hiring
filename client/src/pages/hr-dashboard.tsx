@@ -3,60 +3,36 @@ import { Button } from "@/components/ui/button";
 import { Users, FileText, Calendar, Briefcase, TrendingUp, Clock } from "lucide-react";
 import StatusBadge from "@/components/StatusBadge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { useQuery } from "@tanstack/react-query";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export default function HRDashboard() {
-  // TODO: Remove mock data
-  const stats = [
-    { label: "Total Applications", value: 247, icon: FileText, color: "text-primary", trend: "+12%" },
-    { label: "Pending Review", value: 89, icon: Clock, color: "text-chart-3", trend: "+5%" },
-    { label: "Shortlisted", value: 45, icon: Users, color: "text-chart-1", trend: "+8%" },
-    { label: "Positions Open", value: 12, icon: Briefcase, color: "text-chart-2", trend: "-2" },
-  ];
+  const { data: stats, isLoading: statsLoading } = useQuery({
+    queryKey: ["/api/stats/hr"],
+  });
 
-  const recentApplications = [
-    {
-      id: "1",
-      name: "Sarah Johnson",
-      position: "Mathematics Tutor",
-      department: "Faculty of Science",
-      status: "submitted" as const,
-      appliedDate: "2025-11-12",
-      aiScore: 92
-    },
-    {
-      id: "2",
-      name: "Michael Chen",
-      position: "Computer Science Assistant",
-      department: "Faculty of ICT",
-      status: "under_review" as const,
-      appliedDate: "2025-11-12",
-      aiScore: 88
-    },
-    {
-      id: "3",
-      name: "Emma Williams",
-      position: "Physics Lab Assistant",
-      department: "Faculty of Science",
-      status: "shortlisted" as const,
-      appliedDate: "2025-11-11",
-      aiScore: 95
-    },
-    {
-      id: "4",
-      name: "David Brown",
-      position: "English Writing Tutor",
-      department: "Faculty of Humanities",
-      status: "interview_scheduled" as const,
-      appliedDate: "2025-11-10",
-      aiScore: 87
-    },
-  ];
+  const { data: applications = [], isLoading: applicationsLoading } = useQuery({
+    queryKey: ["/api/applications"],
+  });
 
-  const upcomingInterviews = [
-    { candidate: "Emma Williams", position: "Physics Lab Assistant", date: "2025-11-20", time: "10:00 AM" },
-    { candidate: "David Brown", position: "English Writing Tutor", date: "2025-11-20", time: "14:00 PM" },
-    { candidate: "Lisa Anderson", position: "Chemistry Tutor", date: "2025-11-21", time: "11:00 AM" },
-  ];
+  const recentApplications = applications.slice(0, 4);
+  
+  const upcomingInterviews = applications
+    .filter((app: any) => app.status === "interview_scheduled" && app.interviewDate)
+    .slice(0, 3)
+    .map((app: any) => ({
+      candidate: app.user?.name || 'Unknown',
+      position: app.job?.title || 'Unknown',
+      date: app.interviewDate,
+      time: app.interviewTime || 'TBD'
+    }));
+
+  const statsData = stats ? [
+    { label: "Total Applications", value: stats.totalApplications || 0, icon: FileText, color: "text-primary", trend: "+12%" },
+    { label: "Pending Review", value: stats.pendingReview || 0, icon: Clock, color: "text-chart-3", trend: "+5%" },
+    { label: "Shortlisted", value: stats.shortlisted || 0, icon: Users, color: "text-chart-1", trend: "+8%" },
+    { label: "Positions Open", value: stats.openPositions || 0, icon: Briefcase, color: "text-chart-2", trend: "-2" },
+  ] : [];
 
   const getInitials = (name: string) => {
     return name.split(' ').map(n => n[0]).join('').toUpperCase();
@@ -82,22 +58,36 @@ export default function HRDashboard() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        {stats.map((stat, idx) => (
-          <Card key={idx} data-testid={`card-stat-${idx}`}>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">{stat.label}</CardTitle>
-              <stat.icon className={`w-4 h-4 ${stat.color}`} />
-            </CardHeader>
-            <CardContent>
-              <div className="flex items-baseline gap-2">
-                <div className="text-2xl font-bold" data-testid={`text-stat-value-${idx}`}>{stat.value}</div>
-                <span className={`text-xs ${stat.trend.startsWith('+') ? 'text-chart-1' : 'text-muted-foreground'}`}>
-                  {stat.trend}
-                </span>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
+        {statsLoading ? (
+          Array(4).fill(0).map((_, idx) => (
+            <Card key={idx}>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <Skeleton className="h-4 w-32" />
+                <Skeleton className="h-4 w-4" />
+              </CardHeader>
+              <CardContent>
+                <Skeleton className="h-8 w-16" />
+              </CardContent>
+            </Card>
+          ))
+        ) : (
+          statsData.map((stat, idx) => (
+            <Card key={idx} data-testid={`card-stat-${idx}`}>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">{stat.label}</CardTitle>
+                <stat.icon className={`w-4 h-4 ${stat.color}`} />
+              </CardHeader>
+              <CardContent>
+                <div className="flex items-baseline gap-2">
+                  <div className="text-2xl font-bold" data-testid={`text-stat-value-${idx}`}>{stat.value}</div>
+                  <span className={`text-xs ${stat.trend.startsWith('+') ? 'text-chart-1' : 'text-muted-foreground'}`}>
+                    {stat.trend}
+                  </span>
+                </div>
+              </CardContent>
+            </Card>
+          ))
+        )}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -122,36 +112,62 @@ export default function HRDashboard() {
                     </tr>
                   </thead>
                   <tbody>
-                    {recentApplications.map((app) => (
-                      <tr key={app.id} className="border-b last:border-0 hover-elevate" data-testid={`row-application-${app.id}`}>
-                        <td className="px-4 py-3">
-                          <div className="flex items-center gap-3">
-                            <Avatar className="h-8 w-8">
-                              <AvatarFallback className="text-xs">{getInitials(app.name)}</AvatarFallback>
-                            </Avatar>
-                            <div>
-                              <div className="font-medium text-sm">{app.name}</div>
-                              <div className="text-xs text-muted-foreground">{app.department}</div>
+                    {applicationsLoading ? (
+                      Array(4).fill(0).map((_, idx) => (
+                        <tr key={idx} className="border-b">
+                          <td className="px-4 py-3">
+                            <div className="flex items-center gap-3">
+                              <Skeleton className="h-8 w-8 rounded-full" />
+                              <div className="space-y-2">
+                                <Skeleton className="h-4 w-32" />
+                                <Skeleton className="h-3 w-24" />
+                              </div>
                             </div>
-                          </div>
-                        </td>
-                        <td className="px-4 py-3 text-sm">{app.position}</td>
-                        <td className="px-4 py-3">
-                          <StatusBadge status={app.status} />
-                        </td>
-                        <td className="px-4 py-3">
-                          <div className="flex items-center gap-2">
-                            <span className="text-sm font-medium">{app.aiScore}%</span>
-                            <div className="w-12 h-2 bg-muted rounded-full overflow-hidden">
-                              <div className="h-full bg-primary" style={{ width: `${app.aiScore}%` }} />
-                            </div>
-                          </div>
-                        </td>
-                        <td className="px-4 py-3 text-right">
-                          <Button variant="ghost" size="sm" data-testid={`button-review-${app.id}`}>Review</Button>
+                          </td>
+                          <td className="px-4 py-3"><Skeleton className="h-4 w-28" /></td>
+                          <td className="px-4 py-3"><Skeleton className="h-6 w-20" /></td>
+                          <td className="px-4 py-3"><Skeleton className="h-4 w-16" /></td>
+                          <td className="px-4 py-3 text-right"><Skeleton className="h-8 w-16 ml-auto" /></td>
+                        </tr>
+                      ))
+                    ) : recentApplications.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="px-4 py-8 text-center text-muted-foreground">
+                          No recent applications
                         </td>
                       </tr>
-                    ))}
+                    ) : (
+                      recentApplications.map((app: any) => (
+                        <tr key={app.id} className="border-b last:border-0 hover-elevate" data-testid={`row-application-${app.id}`}>
+                          <td className="px-4 py-3">
+                            <div className="flex items-center gap-3">
+                              <Avatar className="h-8 w-8">
+                                <AvatarFallback className="text-xs">{getInitials(app.user?.name || 'Unknown')}</AvatarFallback>
+                              </Avatar>
+                              <div>
+                                <div className="font-medium text-sm">{app.user?.name || 'Unknown'}</div>
+                                <div className="text-xs text-muted-foreground">{app.job?.department || 'Unknown'}</div>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 text-sm">{app.job?.title || 'Unknown'}</td>
+                          <td className="px-4 py-3">
+                            <StatusBadge status={app.status} />
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="flex items-center gap-2">
+                              <span className="text-sm font-medium">{app.aiScore || 0}%</span>
+                              <div className="w-12 h-2 bg-muted rounded-full overflow-hidden">
+                                <div className="h-full bg-primary" style={{ width: `${app.aiScore || 0}%` }} />
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 text-right">
+                            <Button variant="ghost" size="sm" data-testid={`button-review-${app.id}`}>Review</Button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
                   </tbody>
                 </table>
               </div>

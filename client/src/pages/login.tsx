@@ -6,24 +6,75 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Checkbox } from "@/components/ui/checkbox";
 import tutLogo from '@assets/generated_images/TUT_university_logo_icon_39529da2.png';
+import { useAuth } from "@/lib/auth-context";
+import { useToast } from "@/hooks/use-toast";
+import { useLocation } from "wouter";
 
 export default function LoginPage() {
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
   const [registerName, setRegisterName] = useState("");
   const [registerEmail, setRegisterEmail] = useState("");
-  const [registerPassword, setRegisterPassword] = useState("");
   const [registerStudentNumber, setRegisterStudentNumber] = useState("");
   const [rememberMe, setRememberMe] = useState(false);
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
+  const [isRegistering, setIsRegistering] = useState(false);
+  
+  const { login, register } = useAuth();
+  const { toast } = useToast();
+  const [, setLocation] = useLocation();
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    console.log("Login attempted:", { loginEmail, loginPassword, rememberMe });
+    setIsLoggingIn(true);
+    
+    try {
+      await login(loginEmail, loginPassword);
+      toast({
+        title: "Login successful",
+        description: "Welcome back!",
+      });
+      setLocation("/");
+    } catch (error: any) {
+      toast({
+        title: "Login failed",
+        description: error.message || "Invalid credentials. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoggingIn(false);
+    }
   };
 
-  const handleRegister = (e: React.FormEvent) => {
+  const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
-    console.log("Register attempted:", { registerName, registerEmail, registerStudentNumber });
+    setIsRegistering(true);
+    
+    try {
+      const password = `student${registerStudentNumber}`;
+      
+      await register({
+        email: registerEmail,
+        password,
+        name: registerName,
+        role: "student",
+        studentNumber: registerStudentNumber,
+      });
+      
+      toast({
+        title: "Registration successful",
+        description: "Your account has been created. Welcome!",
+      });
+      setLocation("/");
+    } catch (error: any) {
+      toast({
+        title: "Registration failed",
+        description: error.message || "Unable to create account. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsRegistering(false);
+    }
   };
 
   return (
@@ -88,8 +139,8 @@ export default function LoginPage() {
                       Forgot password?
                     </button>
                   </div>
-                  <Button type="submit" className="w-full" data-testid="button-login">
-                    Sign In
+                  <Button type="submit" className="w-full" disabled={isLoggingIn} data-testid="button-login">
+                    {isLoggingIn ? "Signing in..." : "Sign In"}
                   </Button>
                 </form>
               </CardContent>
@@ -140,19 +191,13 @@ export default function LoginPage() {
                       data-testid="input-register-email"
                     />
                   </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="register-password">Password</Label>
-                    <Input
-                      id="register-password"
-                      type="password"
-                      value={registerPassword}
-                      onChange={(e) => setRegisterPassword(e.target.value)}
-                      required
-                      data-testid="input-register-password"
-                    />
+                  <div className="rounded-md bg-muted/50 p-3">
+                    <p className="text-sm text-muted-foreground">
+                      Your password will be automatically generated as <span className="font-mono">student{registerStudentNumber || "XXXXXX"}</span>
+                    </p>
                   </div>
-                  <Button type="submit" className="w-full" data-testid="button-register">
-                    Create Account
+                  <Button type="submit" className="w-full" disabled={isRegistering} data-testid="button-register">
+                    {isRegistering ? "Creating account..." : "Create Account"}
                   </Button>
                 </form>
               </CardContent>

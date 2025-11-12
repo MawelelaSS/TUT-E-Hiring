@@ -14,60 +14,20 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import emptyApplicationsImage from '@assets/generated_images/Empty_applications_illustration_8b69edcf.png';
+import { useQuery } from "@tanstack/react-query";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export default function MyApplications() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedApp, setSelectedApp] = useState<any>(null);
 
-  // TODO: Remove mock data
-  const applications = [
-    {
-      id: "1",
-      position: "Mathematics Tutor",
-      department: "Faculty of Science",
-      positionType: "Tutor",
-      status: "shortlisted" as const,
-      appliedDate: "2025-11-10",
-      deadline: "2025-12-31",
-      aiScore: 92
-    },
-    {
-      id: "2",
-      position: "English Writing Tutor",
-      department: "Faculty of Humanities",
-      positionType: "Tutor",
-      status: "under_review" as const,
-      appliedDate: "2025-11-08",
-      deadline: "2026-01-15",
-      aiScore: 85
-    },
-    {
-      id: "3",
-      position: "Physics Lab Assistant",
-      department: "Faculty of Science",
-      positionType: "Lab Assistant",
-      status: "interview_scheduled" as const,
-      appliedDate: "2025-11-05",
-      deadline: "2025-12-20",
-      aiScore: 88,
-      interviewDate: "2025-11-20",
-      interviewTime: "14:00"
-    },
-    {
-      id: "4",
-      position: "Computer Science Assistant",
-      department: "Faculty of ICT",
-      positionType: "Student Assistant",
-      status: "submitted" as const,
-      appliedDate: "2025-11-12",
-      deadline: "2025-12-25",
-      aiScore: 78
-    },
-  ];
+  const { data: applications = [], isLoading } = useQuery({
+    queryKey: ["/api/applications/my"],
+  });
 
-  const filteredApplications = applications.filter(app =>
-    app.position.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    app.department.toLowerCase().includes(searchQuery.toLowerCase())
+  const filteredApplications = applications.filter((app: any) =>
+    app.job?.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    app.job?.department.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
   return (
@@ -94,7 +54,23 @@ export default function MyApplications() {
         </Button>
       </div>
 
-      {filteredApplications.length > 0 ? (
+      {isLoading ? (
+        <Card>
+          <CardContent className="p-8">
+            <div className="space-y-4">
+              {Array(4).fill(0).map((_, idx) => (
+                <div key={idx} className="flex items-center justify-between">
+                  <div className="space-y-2 flex-1">
+                    <Skeleton className="h-5 w-1/3" />
+                    <Skeleton className="h-4 w-1/4" />
+                  </div>
+                  <Skeleton className="h-6 w-24" />
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      ) : filteredApplications.length > 0 ? (
         <Card>
           <CardContent className="p-0">
             <div className="overflow-x-auto">
@@ -111,27 +87,27 @@ export default function MyApplications() {
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredApplications.map((app) => (
+                  {filteredApplications.map((app: any) => (
                     <tr key={app.id} className="border-b last:border-0 hover-elevate" data-testid={`row-application-${app.id}`}>
                       <td className="px-4 py-3">
-                        <div className="font-medium text-sm">{app.position}</div>
-                        <div className="text-xs text-muted-foreground">Deadline: {new Date(app.deadline).toLocaleDateString()}</div>
+                        <div className="font-medium text-sm">{app.job?.title || 'Unknown Position'}</div>
+                        <div className="text-xs text-muted-foreground">Deadline: {app.job?.deadline ? new Date(app.job.deadline).toLocaleDateString() : 'N/A'}</div>
                       </td>
-                      <td className="px-4 py-3 text-sm text-muted-foreground">{app.department}</td>
-                      <td className="px-4 py-3 text-sm text-muted-foreground">{app.positionType}</td>
+                      <td className="px-4 py-3 text-sm text-muted-foreground">{app.job?.department || 'Unknown'}</td>
+                      <td className="px-4 py-3 text-sm text-muted-foreground">{app.job?.positionType || 'Unknown'}</td>
                       <td className="px-4 py-3">
                         <StatusBadge status={app.status} />
                       </td>
                       <td className="px-4 py-3 text-sm text-muted-foreground">
-                        {new Date(app.appliedDate).toLocaleDateString()}
+                        {new Date(app.createdAt).toLocaleDateString()}
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2">
-                          <div className="text-sm font-medium">{app.aiScore}%</div>
+                          <div className="text-sm font-medium">{app.aiScore || 0}%</div>
                           <div className="w-12 h-2 bg-muted rounded-full overflow-hidden">
                             <div 
                               className="h-full bg-primary" 
-                              style={{ width: `${app.aiScore}%` }}
+                              style={{ width: `${app.aiScore || 0}%` }}
                             />
                           </div>
                         </div>
@@ -151,8 +127,8 @@ export default function MyApplications() {
                           </DialogTrigger>
                           <DialogContent className="max-w-2xl">
                             <DialogHeader>
-                              <DialogTitle>{app.position}</DialogTitle>
-                              <DialogDescription>{app.department}</DialogDescription>
+                              <DialogTitle>{app.job?.title || 'Application Details'}</DialogTitle>
+                              <DialogDescription>{app.job?.department || ''}</DialogDescription>
                             </DialogHeader>
                             <div className="space-y-4">
                               <div className="grid grid-cols-2 gap-4">
@@ -162,24 +138,24 @@ export default function MyApplications() {
                                 </div>
                                 <div>
                                   <p className="text-sm font-medium mb-1">AI Ranking Score</p>
-                                  <p className="text-lg font-semibold">{app.aiScore}%</p>
+                                  <p className="text-lg font-semibold">{app.aiScore || 0}%</p>
                                 </div>
                               </div>
                               <div className="grid grid-cols-2 gap-4">
                                 <div>
                                   <p className="text-sm font-medium mb-1">Applied Date</p>
-                                  <p className="text-sm text-muted-foreground">{new Date(app.appliedDate).toLocaleDateString()}</p>
+                                  <p className="text-sm text-muted-foreground">{new Date(app.createdAt).toLocaleDateString()}</p>
                                 </div>
                                 <div>
                                   <p className="text-sm font-medium mb-1">Application Deadline</p>
-                                  <p className="text-sm text-muted-foreground">{new Date(app.deadline).toLocaleDateString()}</p>
+                                  <p className="text-sm text-muted-foreground">{app.job?.deadline ? new Date(app.job.deadline).toLocaleDateString() : 'N/A'}</p>
                                 </div>
                               </div>
-                              {app.status === "interview_scheduled" && (
+                              {app.status === "interview_scheduled" && app.interviewDate && (
                                 <div className="p-4 bg-muted rounded-md">
                                   <p className="text-sm font-medium mb-2">Interview Details</p>
                                   <p className="text-sm text-muted-foreground">
-                                    Date: {new Date(app.interviewDate!).toLocaleDateString()} at {app.interviewTime}
+                                    Date: {new Date(app.interviewDate).toLocaleDateString()} at {app.interviewTime || 'TBD'}
                                   </p>
                                   <Button className="mt-3" size="sm">Join Interview</Button>
                                 </div>

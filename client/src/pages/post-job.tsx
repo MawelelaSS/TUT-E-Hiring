@@ -10,6 +10,10 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { format } from "date-fns";
 import { CalendarIcon, Plus, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import { useLocation } from "wouter";
 
 export default function PostJob() {
   const [title, setTitle] = useState("");
@@ -21,6 +25,30 @@ export default function PostJob() {
   const [deadline, setDeadline] = useState<Date>();
   const [location, setLocation] = useState("");
   const [hoursPerWeek, setHoursPerWeek] = useState("");
+  const { toast } = useToast();
+  const [, setLocationPath] = useLocation();
+
+  const postJobMutation = useMutation({
+    mutationFn: async (data: any) => {
+      await apiRequest("POST", "/api/jobs", data);
+    },
+    onSuccess: () => {
+      toast({
+        title: "Job posted successfully",
+        description: "The job has been posted and is now visible to students.",
+      });
+      queryClient.invalidateQueries({ queryKey: ["/api/jobs"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/stats/hr"] });
+      setLocationPath("/hr/dashboard");
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Failed to post job",
+        description: error.message || "An error occurred while posting the job.",
+        variant: "destructive",
+      });
+    },
+  });
 
   const handleAddRequirement = () => {
     if (currentRequirement.trim()) {
@@ -35,15 +63,25 @@ export default function PostJob() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    console.log("Job posted:", {
+    
+    if (!deadline) {
+      toast({
+        title: "Missing deadline",
+        description: "Please select an application deadline.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    postJobMutation.mutate({
       title,
       department,
       positionType,
       description,
       requirements,
-      deadline,
+      deadline: deadline.toISOString(),
       location,
-      hoursPerWeek
+      hoursPerWeek: hoursPerWeek ? parseInt(hoursPerWeek) : null,
     });
   };
 
@@ -205,9 +243,11 @@ export default function PostJob() {
         </Card>
 
         <div className="flex gap-3 mt-6">
-          <Button type="submit" data-testid="button-publish">Publish Job</Button>
+          <Button type="submit" disabled={postJobMutation.isPending} data-testid="button-publish">
+            {postJobMutation.isPending ? "Publishing..." : "Publish Job"}
+          </Button>
           <Button type="button" variant="outline" data-testid="button-save-draft">Save as Draft</Button>
-          <Button type="button" variant="ghost" data-testid="button-cancel">Cancel</Button>
+          <Button type="button" variant="ghost" onClick={() => setLocationPath("/hr/dashboard")} data-testid="button-cancel">Cancel</Button>
         </div>
       </form>
     </div>
